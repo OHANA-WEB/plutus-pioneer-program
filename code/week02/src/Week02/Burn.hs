@@ -11,6 +11,7 @@
 module Week02.Burn
     ( burn
     , grab
+    , BurnSchema
     , endpoints
     , schemas
     , registeredKnownCurrencies
@@ -51,14 +52,14 @@ giftHash = Scripts.validatorHash giftValidator
 giftAddress :: Ledger.Address
 giftAddress = ScriptAddress giftHash
 
-type GiftSchema =
+type BurnSchema =
     BlockchainActions
         .\/ Endpoint "burn" Integer
         .\/ Endpoint "grab" ()
 
 burn :: (HasBlockchainActions s, AsContractError e) => Integer -> Contract w s e ()
 burn amount = do
-    let tx = mustPayToOtherScript giftHash (Datum $ I 42) $ Ada.lovelaceValueOf amount
+    let tx = mustPayToOtherScript giftHash (Datum $ Constr 0 []) $ Ada.lovelaceValueOf amount
     ledgerTx <- submitTx tx
     void $ awaitTxConfirmed $ txId ledgerTx
     logInfo @String $ printf "burnt %d lovelace" amount
@@ -75,12 +76,12 @@ grab = do
     void $ awaitTxConfirmed $ txId ledgerTx
     logInfo @String $ "collected gifts"
 
-endpoints :: Contract () GiftSchema Text ()
+endpoints :: Contract () BurnSchema Text ()
 endpoints = (give' `select` grab') >> endpoints
   where
     give' = endpoint @"burn" >>= burn
     grab' = endpoint @"grab" >>  grab
 
-mkSchemaDefinitions ''GiftSchema
+mkSchemaDefinitions ''BurnSchema
 
 mkKnownCurrencies []
