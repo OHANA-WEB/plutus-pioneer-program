@@ -8,18 +8,7 @@
 {-# LANGUAGE TypeFamilies        #-}
 {-# LANGUAGE TypeOperators       #-}
 
-module Week02.Typed
-    ( give
-    , grab
-    , TypedSchema
-    , endpoints
-    , schemas
-    , registeredKnownCurrencies
-    , printJson
-    , printSchemas
-    , ensureKnownCurrencies
-    , stage
-    ) where
+module Week02.Typed where
 
 import           Control.Monad        hiding (fmap)
 import           Data.Map             as Map
@@ -40,32 +29,34 @@ import           Playground.Types     (KnownCurrency (..))
 import           Prelude              (Semigroup (..))
 import           Text.Printf          (printf)
 
-{-# INLINABLE mkTypedValidator #-}
-mkTypedValidator :: () -> Integer -> ValidatorCtx -> Bool
-mkTypedValidator () n _ = traceIfFalse "UNEXPECTED REDEEMER" (n == 42)
+{-# INLINABLE mkValidator #-}
+mkValidator :: () -> Integer -> ValidatorCtx -> Bool
+mkValidator () r _
+    | r == 42   = True
+    | otherwise = False
 
-data Typing
-instance Scripts.ScriptType Typing where
-    type instance RedeemerType Typing = Integer
-    type instance DatumType Typing = ()
+data Typed
+instance Scripts.ScriptType Typed where
+    type instance DatumType Typed = ()
+    type instance RedeemerType Typed = Integer
 
-typedInstance :: Scripts.ScriptInstance Typing
-typedInstance = Scripts.validator @Typing
-    $$(PlutusTx.compile [|| mkTypedValidator ||])
+inst :: Scripts.ScriptInstance Typed
+inst = Scripts.validator @Typed
+    $$(PlutusTx.compile [|| mkValidator ||])
     $$(PlutusTx.compile [|| wrap ||])
   where
     wrap = Scripts.wrapValidator @() @Integer
 
-typedValidator :: Validator
-typedValidator = Scripts.validatorScript typedInstance
+validator :: Validator
+validator = Scripts.validatorScript inst
 
-typedHash :: Ledger.ValidatorHash
-typedHash = Scripts.validatorHash typedValidator
+valHash :: Ledger.ValidatorHash
+valHash = Scripts.validatorHash validator
 
-typedAddress :: Ledger.Address
-typedAddress = ScriptAddress typedHash
+scrAddress :: Ledger.Address
+scrAddress = ScriptAddress valHash
 
-type TypedSchema =
+type GiftSchema =
     BlockchainActions
         .\/ Endpoint "give" Integer
         .\/ Endpoint "grab" Integer
@@ -73,28 +64,28 @@ type TypedSchema =
 give :: (HasBlockchainActions s, AsContractError e) => Integer -> Contract w s e ()
 give amount = do
     let tx = mustPayToTheScript () $ Ada.lovelaceValueOf amount
-    ledgerTx <- submitTxConstraints typedInstance tx
+    ledgerTx <- submitTxConstraints inst tx
     void $ awaitTxConfirmed $ txId ledgerTx
     logInfo @String $ printf "made a gift of %d lovelace" amount
 
 grab :: forall w s e. (HasBlockchainActions s, AsContractError e) => Integer -> Contract w s e ()
 grab r = do
-    utxos <- utxoAt $ ScriptAddress typedHash
+    utxos <- utxoAt scrAddress
     let orefs   = fst <$> Map.toList utxos
         lookups = Constraints.unspentOutputs utxos      <>
-                  Constraints.otherScript typedValidator
+                  Constraints.otherScript validator
         tx :: TxConstraints Void Void
         tx      = mconcat [mustSpendScriptOutput oref $ Redeemer $ I r | oref <- orefs]
     ledgerTx <- submitTxConstraintsWith @Void lookups tx
     void $ awaitTxConfirmed $ txId ledgerTx
     logInfo @String $ "collected gifts"
 
-endpoints :: Contract () TypedSchema Text ()
+endpoints :: Contract () GiftSchema Text ()
 endpoints = (give' `select` grab') >> endpoints
   where
     give' = endpoint @"give" >>= give
     grab' = endpoint @"grab" >>= grab
 
-mkSchemaDefinitions ''TypedSchema
+mkSchemaDefinitions ''GiftSchema
 
 mkKnownCurrencies []
