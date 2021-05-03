@@ -32,12 +32,12 @@ import           Playground.Types           (KnownCurrency (..))
 import           Text.Printf                (printf)
 import           Wallet.Emulator.Wallet
 
-{-# INLINABLE mkValidator #-}
-mkValidator :: ScriptContext -> Bool
-mkValidator _ = True
+{-# INLINABLE mkPolicy #-}
+mkPolicy :: ScriptContext -> Bool
+mkPolicy _ = True
 
 policy :: Scripts.MonetaryPolicy
-policy = mkMonetaryPolicyScript $$(PlutusTx.compile [|| Scripts.wrapMonetaryPolicy mkValidator ||])
+policy = mkMonetaryPolicyScript $$(PlutusTx.compile [|| Scripts.wrapMonetaryPolicy mkPolicy ||])
 
 curSymbol :: CurrencySymbol
 curSymbol = scriptCurrencySymbol policy
