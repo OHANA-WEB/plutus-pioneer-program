@@ -12,24 +12,23 @@
 
 module Week05.Free where
 
-import           Control.Monad              hiding (fmap)
-import           Control.Monad.Freer.Extras as Extras
-import           Data.Aeson                 (ToJSON, FromJSON)
-import           Data.Text                  (Text)
-import           Data.Void                  (Void)
-import           GHC.Generics               (Generic)
-import           Plutus.Contract            as Contract hiding (when)
-import           Plutus.Trace.Emulator      as Emulator
+import           Control.Monad          hiding (fmap)
+import           Data.Aeson             (ToJSON, FromJSON)
+import           Data.Text              (Text)
+import           Data.Void              (Void)
+import           GHC.Generics           (Generic)
+import           Plutus.Contract        as Contract hiding (when)
+import           Plutus.Trace.Emulator  as Emulator
 import qualified PlutusTx
-import           PlutusTx.Prelude           hiding (Semigroup(..), unless)
-import           Ledger                     hiding (singleton)
-import           Ledger.Constraints         as Constraints
-import qualified Ledger.Typed.Scripts       as Scripts
-import           Ledger.Value               as Value
-import           Playground.Contract        (printJson, printSchemas, ensureKnownCurrencies, stage, ToSchema)
-import           Playground.TH              (mkKnownCurrencies, mkSchemaDefinitions)
-import           Playground.Types           (KnownCurrency (..))
-import           Text.Printf                (printf)
+import           PlutusTx.Prelude       hiding (Semigroup(..), unless)
+import           Ledger                 hiding (singleton)
+import           Ledger.Constraints     as Constraints
+import qualified Ledger.Typed.Scripts   as Scripts
+import           Ledger.Value           as Value
+import           Playground.Contract    (printJson, printSchemas, ensureKnownCurrencies, stage, ToSchema)
+import           Playground.TH          (mkKnownCurrencies, mkSchemaDefinitions)
+import           Playground.Types       (KnownCurrency (..))
+import           Text.Printf            (printf)
 import           Wallet.Emulator.Wallet
 
 {-# INLINABLE mkPolicy #-}
