@@ -20,6 +20,7 @@ module Week06.Oracle.Core
     , oracleValidator
     , oracleAddress
     , OracleSchema
+    , OracleParams (..)
     , runOracle
     , findOracle
     ) where
@@ -45,6 +46,7 @@ data Oracle = Oracle
     { oSymbol   :: !CurrencySymbol
     , oOperator :: !PubKeyHash
     , oFee      :: !Value
+    , oAsset    :: !AssetClass
     } deriving (Show, Generic, FromJSON, ToJSON)
 
 PlutusTx.makeLift ''Oracle
@@ -114,15 +116,22 @@ oracleValidator = Scripts.validatorScript . oracleInst
 oracleAddress :: Oracle -> Ledger.Address
 oracleAddress = scriptAddress . oracleValidator
 
-startOracle :: forall w s. HasBlockchainActions s => Integer -> Contract w s Text Oracle
-startOracle fees = do
+data OracleParams = OracleParams
+    { opFees   :: !Integer
+    , opSymbol :: !CurrencySymbol
+    , opToken  :: !TokenName
+    } deriving (Show, Generic, FromJSON, ToJSON)
+
+startOracle :: forall w s. HasBlockchainActions s => OracleParams -> Contract w s Text Oracle
+startOracle op = do
     pkh <- pubKeyHash <$> Contract.ownPubKey
     osc <- mapError (pack . show) (forgeContract pkh [(oracleTokenName, 1)] :: Contract w s CurrencyError OneShotCurrency)
     let cs     = Currency.currencySymbol osc
         oracle = Oracle
             { oSymbol   = cs
             , oOperator = pkh
-            , oFee      = Ada.lovelaceValueOf fees
+            , oFee      = Ada.lovelaceValueOf $ opFees op
+            , oAsset    = AssetClass (opSymbol op, opToken op)
             }
     logInfo @String $ "forged oracle state token for oracle " ++ show oracle
     return oracle
@@ -161,9 +170,9 @@ findOracle oracle = do
 
 type OracleSchema = BlockchainActions .\/ Endpoint "update" Integer
 
-runOracle :: Integer -> Contract (Last Oracle) OracleSchema Text ()
-runOracle fees = do
-    oracle <- startOracle fees
+runOracle :: OracleParams -> Contract (Last Oracle) OracleSchema Text ()
+runOracle op = do
+    oracle <- startOracle op
     tell $ Last $ Just oracle
     go oracle
   where
