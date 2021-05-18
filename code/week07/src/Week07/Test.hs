@@ -16,19 +16,41 @@ module Week07.Test where
 
 import           Control.Monad              hiding (fmap)
 import           Control.Monad.Freer.Extras as Extras
+import           Data.Default               (Default (..))
+import qualified Data.Map                   as Map
 import           Ledger
+import           Ledger.Value
+import           Ledger.Ada                 as Ada
 import           Plutus.Trace.Emulator      as Emulator
-import           PlutusTx.Prelude           hiding (Semigroup(..), unless)
+import           PlutusTx.Prelude
 import           Wallet.Emulator.Wallet
 
 import           Week07.EvenOdd
 
 test :: IO ()
 test = do
-    runEmulatorTraceIO $ myTrace Zero Zero
-    runEmulatorTraceIO $ myTrace Zero One
-    runEmulatorTraceIO $ myTrace One Zero
-    runEmulatorTraceIO $ myTrace One One
+    test' Zero Zero
+    test' Zero One
+    test' One Zero
+    test' One One
+
+test' :: GameChoice -> GameChoice -> IO ()
+test' c1 c2 = runEmulatorTraceIO' def emCfg $ myTrace c1 c2
+  where
+    emCfg :: EmulatorConfig
+    emCfg = EmulatorConfig $ Left $ Map.fromList
+        [ (Wallet 1, v <> assetClassValue (AssetClass (gameTokenCurrency, gameTokenName)) 1)
+        , (Wallet 2, v)
+        ]
+
+    v :: Value
+    v = Ada.lovelaceValueOf 1000_000_000
+
+gameTokenCurrency :: CurrencySymbol
+gameTokenCurrency = "ff"
+
+gameTokenName :: TokenName
+gameTokenName = "STATE TOKEN"
 
 myTrace :: GameChoice -> GameChoice -> EmulatorTrace ()
 myTrace c1 c2 = do
@@ -46,6 +68,8 @@ myTrace c1 c2 = do
                 , fpPlayDeadline   = 5
                 , fpRevealDeadline = 10
                 , fpNonce          = "SECRETNONCE"
+                , fpCurrency       = gameTokenCurrency
+                , fpTokenName      = gameTokenName
                 , fpChoice         = c1
                 }
         sp = SecondParams
@@ -53,6 +77,8 @@ myTrace c1 c2 = do
                 , spStake          = 5000000
                 , spPlayDeadline   = 5
                 , spRevealDeadline = 10
+                , spCurrency       = gameTokenCurrency
+                , spTokenName      = gameTokenName
                 , spChoice         = c2
                 }
 
