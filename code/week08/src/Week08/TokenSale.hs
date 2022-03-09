@@ -21,6 +21,7 @@ module Week08.TokenSale
     , TSUseSchema
     , startEndpoint
     , useEndpoints
+    , useEndpoints'
     ) where
 
 import           Control.Monad                hiding (fmap)
@@ -160,8 +161,14 @@ startEndpoint = forever
               $ awaitPromise
               $ endpoint @"start" $ startTS . AssetClass
 
-useEndpoints :: TokenSale -> Contract () TSUseSchema Text ()
-useEndpoints ts = forever
+useEndpoints' :: ( HasEndpoint "set price" Integer s
+                 , HasEndpoint "add tokens" Integer s
+                 , HasEndpoint "buy tokens" Integer s
+                 , HasEndpoint "withdraw" (Integer, Integer) s
+                 )
+              => TokenSale
+              -> Contract () s Text ()
+useEndpoints' ts = forever
                 $ handleError logError
                 $ awaitPromise
                 $ setPrice' `select` addTokens' `select` buyTokens' `select` withdraw'
@@ -170,3 +177,6 @@ useEndpoints ts = forever
     addTokens' = endpoint @"add tokens" $ addTokens ts
     buyTokens' = endpoint @"buy tokens" $ buyTokens ts
     withdraw'  = endpoint @"withdraw"   $ Prelude.uncurry $ withdraw ts
+
+useEndpoints :: TokenSale -> Contract () TSUseSchema Text ()
+useEndpoints = useEndpoints'
