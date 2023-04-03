@@ -46,7 +46,7 @@ setupUsers = replicateM 2 $ newUser $ ada (Lovelace 1000)
 valScript :: TypedValidator datum redeemer
 valScript = TypedValidator $ toV2 OnChain.validator 
 
--- Create transaction that spends "usp" to lock "val" in "giftScript"
+-- Create transaction that spends "usp" to lock "val" in "valScript"
 lockingTx :: UserSpend -> Value -> Tx
 lockingTx usp val = 
   mconcat
@@ -54,12 +54,12 @@ lockingTx usp val =
     , payToScript valScript (HashDatum ()) val
     ]
 
--- Create transaction that spends "giftRef" to unlock "giftVal" from the "valScript" validator
+-- Create transaction that spends "oRef" to unlock "val" from the "valScript" validator
 consumingTx :: Integer -> PubKeyHash -> TxOutRef -> Value -> Tx
-consumingTx redeemer usr giftRef giftVal =
+consumingTx redeemer usr oRef val =
   mconcat
-    [ spendScript valScript giftRef (mkI redeemer) ()
-    , payToKey usr giftVal
+    [ spendScript valScript oRef (mkI redeemer) ()
+    , payToKey usr val
     ]
 
 ---------------------------------------------------------------------------------------------------
@@ -76,8 +76,8 @@ testScript r = do
   submitTx u1 $ lockingTx sp val            -- User 1 submits "lockingTx" transaction
   -- USER 2 TAKES "val" FROM VALIDATOR
   utxos <- utxoAt valScript                 -- Query blockchain to get all UTxOs at script
-  let [(giftRef, giftOut)] = utxos          -- We know there is only one UTXO (the one we created before)
-  submitTx u2 $ consumingTx r u2 giftRef (txOutValue giftOut) -- User 2 submits "consumingTx" transaction
+  let [(oRef, oOut)] = utxos                -- We know there is only one UTXO (the one we created before)
+  submitTx u2 $ consumingTx r u2 oRef (txOutValue oOut) -- User 2 submits "consumingTx" transaction
   -- CHECK THAT FINAL BALANCES MATCH EXPECTED BALANCES
   [v1, v2] <- mapM valueAt [u1, u2]                     -- Get final balances of both users
   unless (v1 == adaValue 900 && v2 == adaValue 1100) $  -- Check if final balances match expected balances
