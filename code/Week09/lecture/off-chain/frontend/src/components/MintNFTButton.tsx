@@ -7,10 +7,11 @@ import {
     fromText,
 } from "lucid-cardano";
 import { AppStateContext } from "@/pages/_app";
+import { signAndSubmitTx } from "@/utilities/utilities";
 
 export default function MintNFT() {
     const { appState, setAppState } = useContext(AppStateContext);
-    const { lucid, addr, nftPolicyIdHex } = appState;
+    const { lucid, wAddr, nftPolicyIdHex } = appState;
 
     const getUtxo = async (address: string): Promise<UTxO> => {
         const utxos = await lucid!.utxosAt(address);
@@ -42,15 +43,16 @@ export default function MintNFT() {
             nftPolicyIdHex: policyId,
             nftTokenNameHex: tn,
             nftAssetClassHex: unit,
+            nftPolicy: nftPolicy,
         });
 
         return { nftPolicy, unit };
     };
 
     const mintNFT = async () => {
-        console.log("minting NFT for " + addr);
-        if (addr) {
-            const utxo = await getUtxo(addr);
+        console.log("minting NFT for " + wAddr);
+        if (wAddr) {
+            const utxo = await getUtxo(wAddr);
             const { nftPolicy, unit } = await getFinalPolicy(utxo);
 
             const tx = await lucid!
@@ -60,17 +62,15 @@ export default function MintNFT() {
                 .collectFrom([utxo])
                 .complete();
 
-            const signedTx = await tx.sign().complete();
-            const txHash = await signedTx.submit();
-            console.log("tid: " + txHash);
+            await signAndSubmitTx(tx);
         }
     };
 
     return (
         <button
             onClick={mintNFT}
-            disabled={!addr || !!nftPolicyIdHex}
-            className="bg-blue-500 hover:bg-orange-700 text-white font-bold p-2 m-4 rounded"
+            disabled={!wAddr || !!nftPolicyIdHex}
+            className="bg-blue-500 hover:bg-orange-700 disabled:bg-slate-400 text-white font-bold p-2 m-4 rounded"
         >
             {" "}
             Mint Oracle's NFT
